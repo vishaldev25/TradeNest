@@ -2,14 +2,11 @@ import mongoose from "mongoose";
 
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import Order from "../models/Order.js";
 
 import { ApiError } from "../utils/ApiError.js";
-import {
-  unreservedProductFilter,
-} from "../services/offerService.js";
-import {
-  productQuerySchema,
-} from "../validators/productValidator.js";
+import { unreservedProductFilter } from "../services/offerService.js";
+import { productQuerySchema } from "../validators/productValidator.js";
 
 const validateId = (id) => {
   if (!mongoose.isObjectIdOrHexString(id)) {
@@ -29,11 +26,9 @@ const checkCategory = async (categoryId) => {
 };
 
 // Create product
-
 export const createProduct = async (req, res, next) => {
   try {
     const data = req.validatedBody;
-
     await checkCategory(data.categoryId);
 
     const product = await Product.create({
@@ -52,7 +47,6 @@ export const createProduct = async (req, res, next) => {
 };
 
 // Get public products
-
 export const getProducts = async (req, res, next) => {
   try {
     const result = productQuerySchema.safeParse(req.query);
@@ -69,12 +63,11 @@ export const getProducts = async (req, res, next) => {
     const filter = {
       status: "active",
       stock: { $gt: 0 },
+      ...unreservedProductFilter(),
     };
 
     if (query.search) {
-      filter.$text = {
-        $search: query.search,
-      };
+      filter.$text = { $search: query.search };
     }
 
     if (query.type) {
@@ -93,10 +86,7 @@ export const getProducts = async (req, res, next) => {
       filter.location = query.location;
     }
 
-    if (
-      query.minPrice !== undefined ||
-      query.maxPrice !== undefined
-    ) {
+    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       filter.pricePaise = {};
 
       if (query.minPrice !== undefined) {
@@ -123,15 +113,12 @@ export const getProducts = async (req, res, next) => {
         .skip(skip)
         .limit(query.limit)
         .lean(),
-
       Product.countDocuments(filter),
     ]);
 
     res.status(200).json({
       success: true,
-
       data: products,
-
       pagination: {
         page: query.page,
         limit: query.limit,
@@ -145,7 +132,6 @@ export const getProducts = async (req, res, next) => {
 };
 
 // Get single product
-
 export const getProductById = async (req, res, next) => {
   try {
     validateId(req.params.id);
@@ -172,7 +158,6 @@ export const getProductById = async (req, res, next) => {
 };
 
 // Get logged-in seller's products
-
 export const getMyProducts = async (req, res, next) => {
   try {
     const result = productQuerySchema.safeParse(req.query);
@@ -182,10 +167,7 @@ export const getMyProducts = async (req, res, next) => {
     }
 
     const { page, limit } = result.data;
-
-    const filter = {
-      sellerId: req.user._id,
-    };
+    const filter = { sellerId: req.user._id };
 
     const [products, total] = await Promise.all([
       Product.find(filter)
@@ -193,7 +175,6 @@ export const getMyProducts = async (req, res, next) => {
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
-
       Product.countDocuments(filter),
     ]);
 
@@ -213,7 +194,6 @@ export const getMyProducts = async (req, res, next) => {
 };
 
 // Update own product
-
 export const updateProduct = async (req, res, next) => {
   try {
     validateId(req.params.id);
@@ -228,9 +208,7 @@ export const updateProduct = async (req, res, next) => {
         sellerId: req.user._id,
         status: "active",
       },
-      {
-        $set: req.validatedBody,
-      },
+      { $set: req.validatedBody },
       {
         returnDocument: "after",
         runValidators: true,
@@ -252,11 +230,9 @@ export const updateProduct = async (req, res, next) => {
 };
 
 // Increase new-product stock
-
 export const restockProduct = async (req, res, next) => {
   try {
     validateId(req.params.id);
-
     const { quantity } = req.validatedBody;
 
     const product = await Product.findOneAndUpdate(
@@ -265,25 +241,14 @@ export const restockProduct = async (req, res, next) => {
         sellerId: req.user._id,
         type: "new",
         status: "active",
-        stock: {
-          $lte: 10000 - quantity,
-        },
+        stock: { $lte: 10000 - quantity },
       },
-      {
-        $inc: {
-          stock: quantity,
-        },
-      },
-      {
-        returnDocument: "after",
-      }
+      { $inc: { stock: quantity } },
+      { returnDocument: "after" }
     );
 
     if (!product) {
-      throw new ApiError(
-        409,
-        "Product unavailable or stock limit exceeded"
-      );
+      throw new ApiError(409, "Product unavailable or stock limit exceeded");
     }
 
     res.status(200).json({
@@ -296,8 +261,7 @@ export const restockProduct = async (req, res, next) => {
   }
 };
 
-// Archive own product
-
+// Archive own product (temporarily hide from marketplace)
 export const archiveProduct = async (req, res, next) => {
   try {
     validateId(req.params.id);
@@ -308,23 +272,87 @@ export const archiveProduct = async (req, res, next) => {
         sellerId: req.user._id,
         status: "active",
       },
-      {
-        $set: {
-          status: "archived",
-        },
-      },
-      {
-        returnDocument: "after",
-      }
+      { $set: { status: "archived" } },
+      { returnDocument: "after" }
     );
+
+    if (!product) {
+      throw new ApiError(404, "Active product not found");
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Listing archived (hidden from marketplace).",
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Unarchive own product (restore back to active)
+export const unarchiveProduct = async (req, res, next) => {
+  try {
+    validateId(req.params.id);
+
+    const product = await Product.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        sellerId: req.user._id,
+        status: "archived",
+      },
+      { $set: { status: "active" } },
+      { returnDocument: "after" }
+    );
+
+    if (!product) {
+      throw new ApiError(404, "Archived product not found");
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Listing restored to active marketplace.",
+      data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Permanently delete mistaken listing (or archive safely if past orders exist)
+export const deleteProduct = async (req, res, next) => {
+  try {
+    validateId(req.params.id);
+
+    const product = await Product.findOne({
+      _id: req.params.id,
+      sellerId: req.user._id,
+    });
 
     if (!product) {
       throw new ApiError(404, "Product not found");
     }
 
+    const hasOrders = await Order.exists({ "items.productId": product._id });
+
+    if (hasOrders) {
+      product.status = "archived";
+      await product.save();
+
+      return res.status(200).json({
+        success: true,
+        action: "archived",
+        message:
+          "This listing has past orders, so it was archived instead of permanently deleted.",
+      });
+    }
+
+    await Product.deleteOne({ _id: product._id });
+
     res.status(200).json({
       success: true,
-      message: "Product archived successfully",
+      action: "deleted",
+      message: "Listing permanently deleted.",
     });
   } catch (error) {
     next(error);

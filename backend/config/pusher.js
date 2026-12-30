@@ -1,5 +1,5 @@
 import Pusher from "pusher";
-import "./env.js";
+import { env } from "./env.js";
 
 let pusher = null;
 
@@ -13,7 +13,7 @@ export const getPusher = () => {
     PUSHER_KEY,
     PUSHER_SECRET,
     PUSHER_CLUSTER,
-  } = process.env;
+  } = env;
 
   if (
     !PUSHER_APP_ID ||

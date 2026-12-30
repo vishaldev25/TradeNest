@@ -1,19 +1,14 @@
 import { Redis } from "@upstash/redis";
-
-import "./env.js";
+import { env } from "./env.js";
 
 let redis = null;
 
 // Separate local and deployed Redis keys
-
 export const redisNamespace =
-  process.env.REDIS_NAMESPACE ||
-  `recart-${process.env.VERCEL_ENV ||
-    process.env.NODE_ENV ||
-    "development"}`;
+  env.REDIS_NAMESPACE ||
+  `tradenest-${process.env.VERCEL_ENV || env.NODE_ENV || "development"}`;
 
 // Initialize Redis only when required
-
 export const getRedis = () => {
   if (redis) {
     return redis;
@@ -22,7 +17,7 @@ export const getRedis = () => {
   const {
     UPSTASH_REDIS_REST_URL,
     UPSTASH_REDIS_REST_TOKEN,
-  } = process.env;
+  } = env;
 
   if (
     !UPSTASH_REDIS_REST_URL ||
@@ -33,9 +28,7 @@ export const getRedis = () => {
 
   redis = new Redis({
     url: UPSTASH_REDIS_REST_URL,
-
     token: UPSTASH_REDIS_REST_TOKEN,
-
     retry: {
       retries: 0,
     },

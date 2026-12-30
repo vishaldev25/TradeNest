@@ -1,48 +1,71 @@
 import mongoose from "mongoose";
-
 import { connectDB } from "../config/db.js";
-
 import Category from "../models/Category.js";
-import Product from "../models/Product.js";
 
 const categories = [
-  { name: "Electronics", slug: "electronics" },
-  { name: "Mobiles", slug: "mobiles" },
-  { name: "Computers", slug: "computers" },
-  { name: "Fashion", slug: "fashion" },
-  { name: "Furniture", slug: "furniture" },
-  { name: "Home Appliances", slug: "home-appliances" },
-  { name: "Books", slug: "books" },
-  { name: "Sports", slug: "sports" },
-  { name: "Vehicles", slug: "vehicles" },
-  { name: "Accessories", slug: "accessories" },
-  { name: "Other", slug: "other" },
+  "Mobiles & Tablets",
+  "Computers & Laptops",
+  "Electronics",
+  "Home Appliances",
+  "Fashion",
+  "Furniture",
+  "Cars",
+  "Bikes & Scooters",
+  "Vehicle Accessories",
+  "Books & Stationery",
+  "Sports & Fitness",
+  "Gaming",
+  "Beauty & Personal Care",
+  "Toys & Baby Products",
+  "Home & Kitchen",
+  "Musical Instruments",
+  "Watches & Accessories",
+  "Bags & Luggage",
+  "Tools & Hardware",
+  "Others",
 ];
+
+const generateSlug = (name) => {
+  return name
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
 
 const seedCategories = async () => {
   try {
     await connectDB();
 
-    await Category.createIndexes();
-    await Product.createIndexes();
+    for (const name of categories) {
+      const slug = generateSlug(name);
 
-    for (const category of categories) {
       await Category.updateOne(
-        { slug: category.slug },
+        { slug },
         {
-          $setOnInsert: category,
+          $setOnInsert: {
+            name,
+            slug,
+          },
         },
         {
           upsert: true,
+          runValidators: true,
+          setDefaultsOnInsert: true,
         }
       );
+
+      console.log(`Category ready: ${name}`);
     }
 
-    console.log("Categories initialized successfully");
-  } catch (error) {
-    console.error("Category initialization failed:", error.name);
+    console.log(
+      "All 20 categories initialized successfully!"
+    );
 
+  } catch (error) {
+    console.error("Category seeding failed:", error.message);
     process.exitCode = 1;
+
   } finally {
     await mongoose.disconnect();
   }

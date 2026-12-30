@@ -26,34 +26,11 @@ const commentSchema = z
 
 // Create review
 
-export const createReviewSchema = z
-  .discriminatedUnion("reviewType", [
-    z.object({
-      orderId: objectIdSchema,
+const objectId = z
+  .string()
+  .regex(/^[a-fA-F0-9]{24}$/, "Invalid ID")
+  .transform((value) => value.toLowerCase());
 
-      reviewType: z.literal("product"),
-
-      productId: objectIdSchema,
-
-      rating: ratingSchema,
-
-      title: titleSchema.optional(),
-
-      comment: commentSchema,
-    }).strict(),
-
-    z.object({
-      orderId: objectIdSchema,
-
-      reviewType: z.literal("seller"),
-
-      rating: ratingSchema,
-
-      title: titleSchema.optional(),
-
-      comment: commentSchema,
-    }).strict(),
-  ]);
 
 // Update review
 
@@ -100,3 +77,13 @@ export const reviewPaginationSchema =
       ])
       .default("latest"),
   });
+
+
+  export const createReviewSchema = z.strictObject({
+  orderId: objectId.optional(),
+  reviewType: z.enum(["product", "seller"]).default("product"),
+  productId: objectId,
+  rating: z.number().int().min(1).max(5),
+  title: z.string().trim().min(2).max(120).optional(),
+  comment: z.string().trim().min(5).max(1000),
+});

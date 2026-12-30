@@ -1,9 +1,7 @@
-import { Router } from "express";
-
+import express from "express";
 import { clerkMiddleware } from "@clerk/express";
 
 import { env } from "../config/env.js";
-
 import {
   createProduct,
   getProducts,
@@ -12,6 +10,8 @@ import {
   updateProduct,
   restockProduct,
   archiveProduct,
+  unarchiveProduct,
+  deleteProduct,
 } from "../controllers/productController.js";
 
 import {
@@ -19,74 +19,86 @@ import {
   requireUser,
   requireRole,
 } from "../middleware/authMiddleware.js";
-
-import { requireDB } from "../middleware/dbMiddleware.js";
-
-import {
-  validateBody,
-} from "../middleware/validateMiddleware.js";
-
+import { validateBody } from "../middleware/validateMiddleware.js";
 import {
   createProductSchema,
   updateProductSchema,
-  restockSchema,
+  restockProductSchema,
 } from "../validators/productValidator.js";
 
-const router = Router();
+const router = express.Router();
 
-const sellerAuth = [
-  clerkMiddleware({
-    publishableKey: env.CLERK_PUBLISHABLE_KEY,
-    secretKey: env.CLERK_SECRET_KEY,
-    authorizedParties: env.ALLOWED_ORIGINS,
-  }),
+// Ensure Clerk auth context is always attached before any protected route
+const attachClerk = clerkMiddleware({
+  publishableKey: env.CLERK_PUBLISHABLE_KEY,
+  secretKey: env.CLERK_SECRET_KEY,
+});
 
+// Public routes
+router.get("/", getProducts);
+
+// Seller routes (keep /my-products before /:id)
+router.get(
+  "/my-products",
+  attachClerk,
   requireAuth,
-
-  requireDB,
-
   requireUser,
-
   requireRole("seller", "admin"),
-];
-
-// Public API
-
-router.get("/", requireDB, getProducts);
-
-// Seller APIs
-
-router.get("/my-products", ...sellerAuth, getMyProducts);
-
+  getMyProducts
+);
 router.post(
   "/",
-  ...sellerAuth,
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
   validateBody(createProductSchema),
   createProduct
 );
-
 router.patch(
   "/:id",
-  ...sellerAuth,
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
   validateBody(updateProductSchema),
   updateProduct
 );
-
 router.patch(
   "/:id/restock",
-  ...sellerAuth,
-  validateBody(restockSchema),
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
+  validateBody(restockProductSchema),
   restockProduct
 );
-
-router.delete(
-  "/:id",
-  ...sellerAuth,
+router.patch(
+  "/:id/archive",
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
   archiveProduct
 );
+router.patch(
+  "/:id/unarchive",
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
+  unarchiveProduct
+);
+router.delete(
+  "/:id",
+  attachClerk,
+  requireAuth,
+  requireUser,
+  requireRole("seller", "admin"),
+  deleteProduct
+);
 
-// Public product details
-
-router.get("/:id", requireDB, getProductById);
+// Public single-product route
+router.get("/:id", getProductById);
 
 export default router;

@@ -7,18 +7,13 @@ import { clerkMiddleware } from "@clerk/express";
 import { env } from "./config/env.js";
 
 // Performance and security middleware
-
-import {
-  globalRateLimit,
-} from "./middleware/rateLimitMiddleware.js";
-
+import { globalRateLimit } from "./middleware/rateLimitMiddleware.js";
 import {
   cachePublicGet,
   invalidateOnMutation,
 } from "./middleware/cacheMiddleware.js";
 
 // Routes
-
 import healthRoutes from "./routes/healthRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
@@ -34,55 +29,28 @@ import reviewRoutes from "./routes/reviewRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 
 // Error middleware
-
-import {
-  notFound,
-  errorHandler,
-} from "./middleware/errorMiddleware.js";
+import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
 
 const app = express();
 
 // Security
-
 app.disable("x-powered-by");
-
 app.use(helmet());
 
 // CORS configuration
-
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (
-        !origin ||
-        env.ALLOWED_ORIGINS.includes(origin)
-      ) {
+      if (!origin || env.ALLOWED_ORIGINS.includes(origin)) {
         return callback(null, true);
       }
 
-      const error = new Error(
-        "Origin not allowed by CORS"
-      );
-
+      const error = new Error("Origin not allowed by CORS");
       error.statusCode = 403;
-
       return callback(error);
     },
-
-    methods: [
-      "GET",
-      "POST",
-      "PUT",
-      "PATCH",
-      "DELETE",
-      "OPTIONS",
-    ],
-
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-    ],
-
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
     exposedHeaders: [
       "X-Cache",
       "X-RateLimit-Limit",
@@ -90,168 +58,81 @@ app.use(
       "X-RateLimit-Reset",
       "Retry-After",
     ],
-
     credentials: false,
   })
 );
 
 // Logging
-
 app.use(morgan("dev"));
 
 // Root API
-
 app.get("/", (req, res) => {
   res.status(200).json({
     success: true,
-
-    message: "Welcome to ReCart API",
-
+    message: "Welcome to TradeNest API",
     version: "1.0.0",
   });
 });
 
 // Health APIs
-
-app.use(
-  "/api/health",
-  healthRoutes
-);
+app.use("/api/health", healthRoutes);
 
 // Global API rate limiting
-
-app.use(
-  "/api",
-  globalRateLimit
-);
+app.use("/api", globalRateLimit);
 
 // JSON parser
+app.use(express.json({ limit: "1mb" }));
 
+// Register Clerk GLOBALLY on /api so getAuth() works on ALL routes
 app.use(
-  express.json({
-    limit: "1mb",
+  "/api",
+  clerkMiddleware({
+    publishableKey: env.CLERK_PUBLISHABLE_KEY,
+    secretKey: env.CLERK_SECRET_KEY,
   })
 );
 
 // Automatic cache invalidation
-
-app.use(
-  "/api",
-  invalidateOnMutation
-);
+app.use("/api", invalidateOnMutation);
 
 // User APIs
-
-app.use(
-  "/api/users",
-
-  clerkMiddleware({
-    publishableKey:
-      env.CLERK_PUBLISHABLE_KEY,
-
-    secretKey:
-      env.CLERK_SECRET_KEY,
-
-    authorizedParties:
-      env.ALLOWED_ORIGINS,
-  }),
-
-  userRoutes
-);
+app.use("/api/users", userRoutes);
 
 // Product APIs with caching
-
-app.use(
-  "/api/products",
-
-  cachePublicGet(
-    "products",
-    30
-  ),
-
-  productRoutes
-);
+app.use("/api/products", cachePublicGet("products", 30), productRoutes);
 
 // Category APIs with caching
-
-app.use(
-  "/api/categories",
-
-  cachePublicGet(
-    "categories",
-    300
-  ),
-
-  categoryRoutes
-);
+app.use("/api/categories", cachePublicGet("categories", 300), categoryRoutes);
 
 // Upload APIs
-
-app.use(
-  "/api/uploads",
-  uploadRoutes
-);
+app.use("/api/uploads", uploadRoutes);
 
 // Cart APIs
-
-app.use(
-  "/api/cart",
-  cartRoutes
-);
+app.use("/api/cart", cartRoutes);
 
 // Wishlist APIs
-
-app.use(
-  "/api/wishlist",
-  wishlistRoutes
-);
+app.use("/api/wishlist", wishlistRoutes);
 
 // Address APIs
-
-app.use(
-  "/api/addresses",
-  addressRoutes
-);
+app.use("/api/addresses", addressRoutes);
 
 // Order APIs
-
-app.use(
-  "/api/orders",
-  orderRoutes
-);
+app.use("/api/orders", orderRoutes);
 
 // Negotiation APIs
-
-app.use(
-  "/api/offers",
-  offerRoutes
-);
+app.use("/api/offers", offerRoutes);
 
 // Chat APIs
-
-app.use(
-  "/api/chat",
-  chatRoutes
-);
+app.use("/api/chat", chatRoutes);
 
 // Review APIs
-
-app.use(
-  "/api/reviews",
-  reviewRoutes
-);
+app.use("/api/reviews", reviewRoutes);
 
 // Admin APIs
-
-app.use(
-  "/api/admin",
-  adminRoutes
-);
+app.use("/api/admin", adminRoutes);
 
 // Error handling
-
 app.use(notFound);
-
 app.use(errorHandler);
 
 export default app;
