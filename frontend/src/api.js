@@ -1,10 +1,10 @@
-const BASE_URL = (import.meta.env.VITE_API_URL || "")
+const rawBaseUrl = (import.meta.env.VITE_API_URL || "")
   .trim()
   .replace(/\/+$/, "");
 
-if (!BASE_URL) {
-  throw new Error("VITE_API_URL is missing");
-}
+// On Vercel production, leave VITE_API_URL blank so requests go to the same origin (/api/...)
+const BASE_URL =
+  rawBaseUrl || (import.meta.env.DEV ? "http://localhost:5000" : "");
 
 // TradeNest backend endpoints (matched 1:1 with backend routes)
 export const API = {
