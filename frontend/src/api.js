@@ -2,16 +2,15 @@ const rawBaseUrl = (import.meta.env.VITE_API_URL || "")
   .trim()
   .replace(/\/+$/, "");
 
-// Never call localhost from a deployed production site
-const isLocalhostUrl = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(
-  rawBaseUrl
-);
+// Always use relative /api/... on Vercel or any non-localhost domain
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
 
-const BASE_URL = import.meta.env.DEV
+const BASE_URL = isLocalHost
   ? rawBaseUrl || "http://localhost:5000"
-  : isLocalhostUrl
-    ? ""
-    : rawBaseUrl;
+  : "";
 
 // TradeNest backend endpoints (matched 1:1 with backend routes)
 export const API = {
